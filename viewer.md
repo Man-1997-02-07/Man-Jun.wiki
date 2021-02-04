@@ -34,7 +34,7 @@ make && make install
 
 
 
-
+编译环境:arm
 ## pango库的问题
 - 版本要1.42的，1.40的版本没有pango_font_description_set_variations函数！但gtk+-3.0是需要这个函数的。
 
@@ -70,7 +70,7 @@ intltoolize --version 确定版本：0.35.0（至少是这个）、对用intltoo
 - gtk+-3.0: 3.22及以上，否则spice-gtk检测会跳过gtk+-3.0则无法编译出libspice-client-gtk-3.0这个库以及spicy（且不会报错）
 - libsoup: 2.52.2及以上： 否则soup_server_listen_all等接口以及SOUP_SERVER_LISTEN_IPV4_ONLY等宏会不识别
 
-
+编译环境:windows
 ## 1、Msys2的编译环境搭建
 ### 1.1 windows安装msys2
 
@@ -253,3 +253,99 @@ find -type f  | awk '{print "cp /c/msys64/mingw64" substr($1,2)  "   /f/TopViewe
 "TOP-VDIAGENT"="C:\\Program Files\\TopViewer1.0\\vdiagent.exe"
 ```
 点击确定，压缩包制作完成。
+
+
+
+Fedora33下编译virt-viewer流程
+
+1.编译gstream套件
+-----------------交叉编译gstreamer-1.18.0的问题----------------
+1>.meson --cross-file cross_file.txt builddir
+遇到：Program flex win_flex found: NO   ---->  yum install flex.x86_64
+遇到：Program bison win_bison found: NO  ----->  yum install bison.x86_64
+
+2>.meson configure builddir/  -Dprefix=/usr/x86_64-w64-mingw32/sys-root/mingw
+
+3>.meson compile -C  builddir/
+
+4>.meson install -C  builddir/
+
+---------------------交叉编译gst-plugins-base-1.18.0---------------
+meson交叉编译4步同上
+在compile时遇到的问题：../tests/examples/gl/sdl/sdlshare2.c:106:54: error: 'GL_CLAMP_TO_EDGE' undeclared (first use in this function)
+解决：直接在gst-plugins-base-1.18.0/tests/examples/gl/sdl/sdlshare2.c里面把GL_CLAMP_TO_EDGE换成0x812F即可
+
+
+-------------------交叉编译gst-plugins-good-1.18.0-----------
+meson交叉编4步即可
+
+
+
+-------------------交叉编译gst-plugins-bad-1.18.0-----------
+在第一步--cross-file时报错:meson.build:1:0: ERROR: Unknown compiler
+解决：修改meson.build的第一行，project('gst-plugins-bad', 'c', 'c++',  修改为project('gst-plugins-bad', 'c',
+再在gst_version_is_dev后面加入have_cxx = add_languages('cpp', native: false, required: false)
+
+2.编译spice-gtk
+1>.meson --cross-file cross_file.txt builddir
+2>.meson configure builddir/  -Dprefix=/usr/x86_64-w64-mingw32/sys-root/mingw
+3>.meson compile -C  builddir/
+4>.meson install -C  builddir/
+
+
+------------------cross_file.txt文件内容---------
+[host_machine]
+system = 'windows'
+cpu_family = 'x86_64'(编32位x86_64换为x86)
+cpu = 'x86_64'
+endian = 'little'
+
+[properties]
+c_args = []
+c_link_args = []
+
+[binaries]
+c = 'x86_64-w64-mingw32-gcc'(编32位x86_64换为i686)
+cpp = 'x86_64-w64-mingw32-g++'
+ar = 'x86_64-w64-mingw32-ar'
+ld = 'x86_64-w64-mingw32-ld'
+objcopy = 'x86_64-w64-mingw32-objcopy'
+strip = 'x86_64-w64-mingw32-strip'
+pkgconfig = 'x86_64-w64-mingw32-pkg-config'
+windres = 'x86_64-w64-mingw32-windres'
+------------------------------------------------------------------
+
+3.编译virt-viewer
+参照adp/virt-viewer下的README.md
+### Build Spice Connector
+
+#### 1.Prepare
+```
+OS: Fedora 29
+
+Packages:
+    yum groupinstall "Development Tools"
+    yum install mingw* wine intltool glib2-devel icoutils msitools
+```
+
+#### 2.Compile
+```
+cd virt-viewer
+
+32bit:
+  mingw32-configure --with-gtk=3.0 --with-spice-gtk
+  mingw32-make
+  mingw32-make install
+
+64bit:
+  mingw64-configure --with-gtk=3.0 --with-spice-gtk
+  mingw64-make
+  mingw64-make install
+```
+
+#### 3.Build MSI
+```
+cd data
+
+    make msi
+```
